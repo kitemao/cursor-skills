@@ -22,16 +22,7 @@ class ServerManager:
 
     # 可能的安装路径（按优先级排序）
     POSSIBLE_PATHS = [
-        # 项目目录（优先）
-        Path("/Users/miaojian/program/repo/tomato-novel-downloader/TomatoNovelDownloader-macOS_arm64"),
-        Path("/Users/miaojian/program/repo/tomato-novel-downloader/TomatoNovelDownloader"),
-        # 当前工作目录下的相对路径
-        Path.cwd() / "tomato-novel-downloader/TomatoNovelDownloader-macOS_arm64",
-        Path.cwd() / "tomato-novel-downloader/TomatoNovelDownloader",
-        # 脚本所在目录的相对路径
-        Path(__file__).parent.parent.parent.parent / "program/repo/tomato-novel-downloader/TomatoNovelDownloader-macOS_arm64",
-        Path(__file__).parent.parent.parent.parent / "program/repo/tomato-novel-downloader/TomatoNovelDownloader",
-        # 用户家目录
+        # 用户家目录下的标准安装位置
         Path.home() / "tomato-novel-downloader/TomatoNovelDownloader-macOS_arm64",
         Path.home() / "tomato-novel-downloader/TomatoNovelDownloader",
         Path.home() / "Downloads/tomato-novel-downloader/TomatoNovelDownloader-macOS_arm64",
@@ -56,10 +47,15 @@ class ServerManager:
 
     def find_binary(self) -> Optional[Path]:
         """查找 Tomato-Novel-Downloader 二进制文件"""
-        # 1. 检查已知路径
-        for path in self.POSSIBLE_PATHS:
-            if path.exists() and path.is_file():
-                return path
+        # 1. 检查已知路径（支持带版本号的文件名）
+        for base_path in self.POSSIBLE_PATHS:
+            if not base_path.parent.exists():
+                continue
+            # 查找目录中匹配的文件（支持版本号）
+            for pattern in ["TomatoNovelDownloader-macOS_arm64*", "TomatoNovelDownloader*"]:
+                for path in base_path.parent.glob(pattern):
+                    if path.is_file() and not path.name.endswith('.txt') and not path.name.endswith('.yml'):
+                        return path
 
         # 2. 搜索 PATH 中的可执行文件
         for cmd in ["TomatoNovelDownloader-macOS_arm64", "TomatoNovelDownloader"]:
@@ -80,7 +76,6 @@ class ServerManager:
         # 3. 全局搜索（较慢，作为最后手段）
         search_dirs = [
             Path.home(),
-            Path("/Users/miaojian/program/repo"),
             Path("/opt"),
         ]
 
@@ -162,8 +157,11 @@ class ServerManager:
             print("✗ 找不到 Tomato-Novel-Downloader 二进制文件")
             print("\n请按以下步骤安装：")
             print("1. 打开终端")
-            print("2. 运行：git clone https://github.com/Aemilvastad/Tomato-Novel-Downloader.git")
-            print("3. 进入目录，按照 README 安装")
+            print("2. 创建目录：mkdir -p ~/tomato-novel-downloader")
+            print("3. 运行一键安装脚本：")
+            print("   bash <(curl -sL https://raw.githubusercontent.com/zhongbai2333/Tomato-Novel-Downloader/main/installer.sh)")
+            print("4. 或者手动从 https://github.com/zhongbai2333/Tomato-Novel-Downloader/releases 下载")
+            print("   将可执行文件放到 ~/tomato-novel-downloader/ 目录下")
             return False
 
         print(f"找到二进制文件: {binary}")
@@ -301,12 +299,12 @@ class TomatoNovelDownloader:
         if self.server_manager.binary_path:
             default_base = self.server_manager.binary_path.parent
         else:
-            default_base = Path("/Users/miaojian/program/repo/tomato-novel-downloader")
+            default_base = Path.home() / "tomato-novel-downloader"
 
         if base_dir is None:
             base_dirs = [
                 default_base,
-                Path("./tomato-novel-downloader"),
+                Path.home() / "tomato-novel-downloader",
             ]
         else:
             base_dirs = [base_dir]
@@ -460,17 +458,17 @@ class TomatoNovelDownloader:
         return content
 
 
-def download_tomato_novel(url_or_id: str, output_path: str = None) -> str:
+def download_tomato_novel(url_or_id: str, output_path: str = None) -> tuple[str, str]:
     """
     下载番茄小说并保存为 TXT
     自动检测并启动服务器
 
     Args:
         url_or_id: 番茄小说 URL 或 book_id
-        output_path: 输出文件路径（可选）
+        output_path: 输出文件路径（可选，默认保存到服务器目录)
 
     Returns:
-        小说文本内容
+        (小说文本内容, TXT文件完整路径)
     """
     downloader = TomatoNovelDownloader()
 
@@ -479,9 +477,13 @@ def download_tomato_novel(url_or_id: str, output_path: str = None) -> str:
 
     # 保存到文件
     if output_path is None:
-        # 自动生成文件名
+        # 默认保存到服务器所在目录的 novels/ 文件夹
+        if downloader.server_manager.binary_path:
+            base_dir = downloader.server_manager.binary_path.parent
+        else:
+            base_dir = Path.home() / "tomato-novel-downloader"
         book_id = downloader.extract_book_id(url_or_id)
-        output_path = f"./novels/{book_id}.txt"
+        output_path = base_dir / "novels" / f"{book_id}.txt"
 
     output_file = Path(output_path)
     output_file.parent.mkdir(parents=True, exist_ok=True)
@@ -489,10 +491,15 @@ def download_tomato_novel(url_or_id: str, output_path: str = None) -> str:
     with open(output_file, 'w', encoding='utf-8') as f:
         f.write(content)
 
-    print(f"\n✓ 已保存到: {output_file}")
+    # 输出完整路径（使用绝对路径）
+    abs_path = output_file.resolve()
+    print(f"\n{'='*60}")
+    print(f"✓ 下载完成！")
+    print(f"✓ 文件保存位置: {abs_path}")
     print(f"✓ 总字符数: {len(content)}")
+    print(f"{'='*60}")
 
-    return content
+    return content, str(abs_path)
 
 
 if __name__ == "__main__":
@@ -503,7 +510,9 @@ if __name__ == "__main__":
 
     url_or_id = sys.argv[1]
     try:
-        download_tomato_novel(url_or_id)
+        content, file_path = download_tomato_novel(url_or_id)
+        # 命令行模式下也输出路径信息
+        print(f"\n文件路径: {file_path}")
     except Exception as e:
         print(f"\n✗ 错误: {e}")
         sys.exit(1)

@@ -19,14 +19,19 @@
 
 2. **下载 Tomato-Novel-Downloader 服务器**
 
+   从 [zhongbai2333/Tomato-Novel-Downloader](https://github.com/zhongbai2333/Tomato-Novel-Downloader) 下载对应平台的可执行文件：
+
    macOS ARM64:
    ```bash
    curl -L -o TomatoNovelDownloader-macOS_arm64 \
-     https://github.com/Aemilvastad/Tomato-Novel-Downloader/releases/latest/download/TomatoNovelDownloader-macOS_arm64
+     https://github.com/zhongbai2333/Tomato-Novel-Downloader/releases/latest/download/TomatoNovelDownloader-macOS_arm64
    chmod +x TomatoNovelDownloader-macOS_arm64
    ```
 
-   其他平台参考 [Tomato-Novel-Downloader](https://github.com/Aemilvastad/Tomato-Novel-Downloader)
+   或者使用一键安装脚本：
+   ```bash
+   bash <(curl -sL https://raw.githubusercontent.com/zhongbai2333/Tomato-Novel-Downloader/main/installer.sh)
+   ```
 
 ## 使用方法
 
@@ -51,14 +56,15 @@ Agent 会自动：
 ```python
 from tomato_novel_downloader import download_tomato_novel
 
-# 下载小说
-content = download_tomato_novel("https://fanqienovel.com/page/7585469751904717848")
+# 下载小说（默认保存到服务器所在目录的 novels/ 文件夹）
+content, file_path = download_tomato_novel("https://fanqienovel.com/page/7585469751904717848")
+print(f"文件保存位置: {file_path}")
 
 # 使用 book_id
-content = download_tomato_novel("7585469751904717848")
+content, file_path = download_tomato_novel("7585469751904717848")
 
 # 指定输出路径
-content = download_tomato_novel(url, output_path="./novel.txt")
+content, file_path = download_tomato_novel(url, output_path="./novel.txt")
 ```
 
 ### 方式 3：命令行
